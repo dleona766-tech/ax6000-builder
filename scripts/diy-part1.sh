@@ -8,6 +8,13 @@ set -e
 echo "==> diy-part1: 开始"
 
 # ----------------------------------------------------------------------------
+# OpenClash 官方软件源
+# ----------------------------------------------------------------------------
+if ! grep -qE '^src-git[[:space:]]+openclash[[:space:]]' feeds.conf.default; then
+  echo 'src-git openclash https://github.com/vernesong/OpenClash.git;master' >> feeds.conf.default
+fi
+
+# ----------------------------------------------------------------------------
 # 1) （可选）国内网络加速：把 feeds 换成 GitHub 代理镜像
 #    GitHub Actions 的 runner 在国外，不需要；
 #    本机 / WSL 编译时执行：FEEDS_MIRROR=1 bash scripts/diy-part1.sh
@@ -17,6 +24,12 @@ if [ "${FEEDS_MIRROR:-0}" = "1" ]; then
   sed -i -E 's#(https://github\.com/)#https://ghfast.top/\1#g' feeds.conf.default
   ./scripts/feeds update -a
   ./scripts/feeds install -a
+fi
+
+if [ "${FEEDS_MIRROR:-0}" != "1" ]; then
+  echo "==> 更新并安装 OpenClash feed"
+  ./scripts/feeds update openclash
+  ./scripts/feeds install -p openclash luci-app-openclash
 fi
 
 echo "==> 当前 feeds："
@@ -101,6 +114,7 @@ check_pkg kmod-warp
 check_pkg kmod-sched-bpf
 check_pkg kmod-xdp-sockets-diag
 check_pkg bpftool-minimal bpftool
+check_pkg luci-app-openclash
 
 if [ "$MISSING" = "1" ]; then
   echo "::warning::部分包不存在（见上面 [WARN]）。固件仍会编译，但不会有这些插件。"
