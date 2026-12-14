@@ -234,6 +234,23 @@ check_y KERNEL_KALLSYMS
 check_n DEBUG_INFO_REDUCED
 
 echo
+echo "  ---- WireGuard / OpenClash 软件包强制检查 ----"
+
+check_package_y() {
+  local p="$1"
+  if grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then
+    echo "  [OK]   $p"
+  else
+    echo "  [FAIL] $p 未生效，可能被 make defconfig 丢弃"
+    FAIL=1
+  fi
+}
+
+for p in kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-openclash; do
+  check_package_y "$p"
+done
+
+echo
 echo "  ---- 内核构建工具 pahole（BTF 生成必须） ----"
 if grep -q "^CONFIG_DWARVES=y" .config; then
   echo "  [OK]   CONFIG_DWARVES=y（tools/dwarves 会被编译）"
