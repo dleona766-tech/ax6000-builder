@@ -799,7 +799,7 @@ jobs:
               esac
             done <<< "$rows"
 
-            cnt="$(printf '%s' "$body" | grep -oE '"id":[0-9]+,"ref"' | wc -l || echo 0)"
+            cnt="$(printf '%s' "$body" | jq -r '.actions | length' 2>/dev/null || echo 0)"
             [ "$cnt" -lt 100 ] && break
             page=$((page+1))
           done
