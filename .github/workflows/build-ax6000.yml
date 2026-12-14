@@ -470,6 +470,14 @@ jobs:
             exit 1
           fi
           echo "KERNEL_CONFIG_FILE=$KCFG" >> "$GITHUB_ENV"
+          
+          echo "===== WireGuard 内核验证 ====="
+          if grep -qx 'CONFIG_WIREGUARD=m' "$KCFG"; then
+            echo "[OK] WireGuard 内核模块已启用"
+          else
+            echo "::error::WireGuard 内核模块未生效"
+            exit 1
+          fi
 
           echo "===== 内核里 eBPF / BTF 的真实状态 ====="
           grep -E '^#? ?CONFIG_(BPF|BPF_SYSCALL|BPF_JIT|BPF_EVENTS|CGROUP_BPF|NET_CLS_BPF|NET_ACT_BPF|XDP_SOCKETS|XDP_SOCKETS_DIAG|DEBUG_INFO|DEBUG_INFO_BTF|DEBUG_INFO_REDUCED|KPROBES|KPROBE_EVENTS|IKCONFIG)' "$KCFG" || true
@@ -564,7 +572,7 @@ jobs:
               for p in ttyd luci-app-ttyd luci-i18n-ttyd-zh-cn \
                        kmod-mt_wifi kmod-warp kmod-mediatek_hnat \
                        kmod-sched-bpf kmod-xdp-sockets-diag bpftool-minimal libbpf1 \
-                       kmod-wireguard wireguard-tools luci-proto-wireguard \
+                       kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-openclash \
                        kmod-nft-queue kmod-nfnetlink-queue kmod-netlink-diag \
                        ip-full kmod-dummy kmod-nft-socket \
                        miniupnpd-nftables luci-app-upnp \
@@ -601,6 +609,21 @@ jobs:
             echo "===== 产物清单 ====="
             ls -lh "$OUT" | grep -v -- 'build-info.txt' || true
           } > "$OUT/build-info.txt"
+          
+          echo "===== 最终固件软件包强制验证 ====="
+          if [ -z "${MAN:-}" ] || [ ! -f "$MAN" ]; then
+            echo "::error::未找到固件 manifest"
+            exit 1
+          fi
+
+          for p in kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-openclash; do
+            if grep -qF "$p - " "$MAN" && grep -q "^${p} - " "$MAN"; then
+              echo "[OK] $p 已进入固件"
+            else
+              echo "::error::$p 未进入固件"
+              exit 1
+            fi
+          done
 
           # 校验段最后追加，并排除 build-info.txt 自身
           # （原版把 sha256sum * 写在同一个 {} 里，导致 build-info.txt 的哈希
@@ -637,7 +660,7 @@ jobs:
             PKG_NOTE="$(mktemp)"
             {
               # 只列「用户能感知到的东西」，内核模块和库不算
-              for p in ttyd luci-app-ttyd kmod-wireguard wireguard-tools \
+              for p in ttyd luci-app-ttyd kmod-wireguard wireguard-tools luci-proto-wireguard luci-app-openclash \
                        ddns-go msd_lite vlmcsd miniupnpd-nftables \
                        luci-app-eqos-mtk luci-app-turboacc-mtk luci-app-mtwifi-cfg; do
                 grep -qE "^${p} - " "$MAN" && printf '%s ' "$p"
