@@ -509,7 +509,35 @@ jobs:
             \( -name '*.bin' -o -name '*.itb' -o -name '*.ubi' -o -name '*.fip' \
                -o -name 'sha256sums' -o -name 'profiles.json' -o -name '*.manifest' \) \
             -exec cp -v {} "$OUT/" \;
+          
+          # 强制验证当前 profile 对应的 sysupgrade 固件
+          case "$PROFILE" in
+            xiaomi_redmi-router-ax6000-ubootmod)
+              SYSUPGRADE_PATTERN="*${PROFILE}*sysupgrade.itb"
+              ;;
+            xiaomi_redmi-router-ax6000-mtkuboot|xiaomi_redmi-router-ax6000-stock)
+              SYSUPGRADE_PATTERN="*${PROFILE}*sysupgrade.bin"
+              ;;
+            *)
+              echo "::error::未知 profile，无法确定 sysupgrade 固件格式: $PROFILE"
+              exit 1
+              ;;
+          esac
 
+          SYSUPGRADE_IMAGE="$(find "$OUT" -maxdepth 1 -type f \
+            -name "$SYSUPGRADE_PATTERN" -size +0c -print -quit)"
+
+          if [ -z "$SYSUPGRADE_IMAGE" ]; then
+            echo "::error::未找到当前 profile 对应的有效 sysupgrade 固件"
+            echo "当前 profile: $PROFILE"
+            echo "预期文件格式: $SYSUPGRADE_PATTERN"
+            echo "产物目录内容:"
+            find "$OUT" -maxdepth 1 -type f -printf '  %f\n' | sort
+            exit 1
+          fi
+
+          echo "✅ sysupgrade 固件检查通过: $(basename "$SYSUPGRADE_IMAGE")"
+       
           # ---- 把「证据」一并导出，以后不需要读 Actions 日志 ----
           # 1) 内核 .config 全文：eBPF/BTF 是否真编入的最终证据
           KCFG="${KERNEL_CONFIG_FILE:-}"
