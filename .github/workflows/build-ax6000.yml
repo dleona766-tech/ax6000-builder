@@ -761,9 +761,8 @@ jobs:
 
             # 解析出 id 和 key（每行 "<id> <key>"）
             rows="$(printf '%s' "$body" \
-              | grep -oE '"id":[0-9]+,"ref":"[^"]*","key":"[^"]*"' \
-              | sed -E 's/.*"id":([0-9]+).*"key":"([^"]*)".*/\1 \2/' || true)"
-
+              | jq -r '.actions[]? | "\(.id) \(.key)"' 2>/dev/null || true)"
+           
             if [ -z "$rows" ]; then
               # HTTP 200 但解析不出条目 → 可能真的没有缓存，也可能格式变了
               echo "  HTTP 200 但未解析出条目（total_count 见下）"
