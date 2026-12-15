@@ -461,20 +461,6 @@ jobs:
           find "$TOOLCHAIN_DIR/lib" -maxdepth 1 -name 'libgcc_s.so*' -print
           test -n "$(find "$TOOLCHAIN_DIR/lib" -maxdepth 1 -name 'libgcc_s.so*' -print -quit)"
       
-      - name: 单独诊断 default-settings 编译
-        run: |
-          cd "$SOURCE_DIR"
-          echo "===== default-settings 单包诊断开始 ====="
-          date -Is
-          if timeout 10m make -j1 package/emortal/default-settings/compile V=s; then
-            RC=0
-          else
-            RC=$?
-          fi
-          echo "===== default-settings 单包诊断结束：exit=$RC ====="
-          date -Is
-          exit "$RC"
-
       - name: 编译固件（每2分钟输出心跳）
         run: |
           cd "$SOURCE_DIR"
