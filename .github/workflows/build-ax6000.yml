@@ -451,7 +451,7 @@ jobs:
 
           make toolchain/install -j"$JOBS" V=s
 
-          TOOLCHAIN_DIR="$(find staging_dir -type d -name 'toolchain-aarch64_cortex-a53_gcc-*_musl' -print -quit)"
+          TOOLCHAIN_DIR="$(find staging_dir -maxdepth 1 -type d -name 'toolchain-aarch64_cortex-a53_gcc-*_musl' -print -quit)"
           if [ -z "$TOOLCHAIN_DIR" ]; then
             echo "::error::目标工具链目录不存在"
             exit 1
