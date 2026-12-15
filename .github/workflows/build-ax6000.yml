@@ -431,16 +431,57 @@ jobs:
         run: |
           cd "$SOURCE_DIR"
           make -j8 download V=s || echo "::warning::部分源码包下载失败，编译阶段会自动重试"
+      
+      - name: 单独诊断 default-settings 编译
+        run: |
+          cd "$SOURCE_DIR"
+          echo "===== default-settings 单包诊断开始 ====="
+          date -Is
+          if timeout 10m make -j1 package/emortal/default-settings/compile V=s; then
+            RC=0
+          else
+            RC=$?
+          fi
+          echo "===== default-settings 单包诊断结束：exit=$RC ====="
+          date -Is
+          exit "$RC"
 
-      - name: 编译固件
+      - name: 编译固件（每2分钟输出心跳）
         run: |
           cd "$SOURCE_DIR"
           JOBS="${{ github.event.inputs.make_jobs }}"
           if [ -z "$JOBS" ]; then JOBS="$(nproc)"; fi
-          echo "并行度: $JOBS"
-          date
-          make -j"$JOBS"
-          date
+          echo "并行度：$JOBS"
+          date -Is
+
+          set +e
+          make -j"$JOBS" &
+          MAKE_PID=$!
+
+          (
+            while kill -0 "$MAKE_PID" 2>/dev/null; do
+              echo "::group::编译状态 $(date -Is)"
+              echo "===== 进程/CPU ====="
+              ps -eo pid,ppid,stat,etime,%cpu,%mem,rss,args --sort=-%cpu | head -25
+              echo "===== 内存 ====="
+              free -h
+              echo "===== 磁盘 ====="
+              df -h "$GITHUB_WORKSPACE"
+              echo "::endgroup::"
+              sleep 120
+            done
+          ) &
+          MONITOR_PID=$!
+
+          wait "$MAKE_PID"
+          BUILD_STATUS=$?
+
+          kill "$MONITOR_PID" 2>/dev/null || true
+          wait "$MONITOR_PID" 2>/dev/null || true
+
+          echo "编译退出码：$BUILD_STATUS"
+          date -Is
+          exit "$BUILD_STATUS"
 
       - name: 编译失败时输出错误日志
         if: failure()
