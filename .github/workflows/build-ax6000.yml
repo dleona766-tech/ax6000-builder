@@ -431,6 +431,16 @@ jobs:
         run: |
           cd "$SOURCE_DIR"
           make -j8 download V=s || echo "::warning::部分源码包下载失败，编译阶段会自动重试"
+          
+      - name: 安装 OpenWrt 主机工具
+        run: |
+          cd "$SOURCE_DIR"
+          JOBS="${{ github.event.inputs.make_jobs }}"
+          if [ -z "$JOBS" ]; then JOBS="$(nproc)"; fi
+          echo "主机工具并行度：$JOBS"
+          make tools/install -j"$JOBS" V=s
+          test -x staging_dir/host/bin/sed
+          staging_dir/host/bin/sed --version | head -1
       
       - name: 单独诊断 default-settings 编译
         run: |
