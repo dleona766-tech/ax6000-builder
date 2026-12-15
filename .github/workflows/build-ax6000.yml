@@ -441,6 +441,25 @@ jobs:
           make tools/install -j"$JOBS" V=s
           test -x staging_dir/host/bin/sed
           staging_dir/host/bin/sed --version | head -1
+          
+      - name: 安装目标工具链
+        run: |
+          cd "$SOURCE_DIR"
+          JOBS="${{ github.event.inputs.make_jobs }}"
+          if [ -z "$JOBS" ]; then JOBS="$(nproc)"; fi
+          echo "目标工具链并行度：$JOBS"
+
+          make toolchain/install -j"$JOBS" V=s
+
+          TOOLCHAIN_DIR="$(find staging_dir -maxdepth 1 -type d -name 'toolchain-aarch64_cortex-a53_gcc-*_musl' -print -quit)"
+          if [ -z "$TOOLCHAIN_DIR" ]; then
+            echo "::error::目标工具链目录不存在"
+            exit 1
+          fi
+
+          echo "检查 libgcc_s.so"
+          find "$TOOLCHAIN_DIR/lib" -maxdepth 1 -name 'libgcc_s.so*' -print
+          test -n "$(find "$TOOLCHAIN_DIR/lib" -maxdepth 1 -name 'libgcc_s.so*' -print -quit)"
       
       - name: 单独诊断 default-settings 编译
         run: |
